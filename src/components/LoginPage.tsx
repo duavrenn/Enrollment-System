@@ -132,7 +132,7 @@ export default function LoginPage({ onLogin, onPreRegister }: LoginPageProps) {
             {/* Left Side - Branding */}
             <div className="space-y-6 text-center md:text-left">
               <div className="inline-flex items-center justify-center mb-4">
-                <img src="/Informatics-Logo.png" alt="Informatics College Logo" className="h-20 w-20 object-contain brightness-110 drop-shadow-lg" style={{imageRendering: 'crisp-edges'}} />
+                <img src="/Informatics-Logo.png" alt="Informatics College Logo" className="object-contain brightness-110 drop-shadow-lg" style={{width: '140px', height: '140px', aspectRatio: '1 / 1', imageRendering: 'crisp-edges'}} />
               </div>
               <div className="space-y-2">
                 <h1 className="text-5xl font-bold text-blue-600">
