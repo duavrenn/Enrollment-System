@@ -84,7 +84,7 @@ function minutesToDisplay(mins: number): string {
   const m = mins % 60;
   const suffix = h >= 12 ? 'PM' : 'AM';
   const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+  return `${h12}:${String(m).padStart(2, '0')}${String(m).padStart(2, '0') === '00' ? '' : ''} ${suffix}`;
 }
 
 export function detectConflicts(blocks: ScheduleBlock[]): Array<[ScheduleBlock, ScheduleBlock]> {
@@ -283,7 +283,7 @@ export default function WeeklyScheduleGrid({
 }: WeeklyScheduleGridProps) {
   const ROW_HEIGHT = 48;
   const HEADER_HEIGHT = 48;
-  const TIME_COL_WIDTH = 64;
+  const TIME_COL_WIDTH = 80;
   const totalSlots = (endHour - startHour) * 2;
   const gridHeight = totalSlots * ROW_HEIGHT;
 
@@ -448,48 +448,49 @@ export default function WeeklyScheduleGrid({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {conflicts.length > 0 && (
-        <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+        <div className="flex items-start gap-3 p-4 bg-red-50/80 border border-red-200 rounded-xl">
           <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 shrink-0" />
           <div>
             <p className="text-sm font-semibold text-red-800">Schedule Conflicts Detected</p>
             {conflicts.map(([a, b], i) => (
-              <p key={i} className="text-xs text-red-700 mt-1">
-                <span className="font-medium">{a.subjectCode}</span> ({DAY_SHORT[a.day]} {minutesToDisplay(timeToMinutes(a.startTime))}-{minutesToDisplay(timeToMinutes(a.endTime))})
+              <p key={i} className="text-xs text-red-700 mt-1.5">
+                <span className="font-medium">{a.subjectCode}</span> ({DAY_SHORT[a.day]} {minutesToDisplay(timeToMinutes(a.startTime))} – {minutesToDisplay(timeToMinutes(a.endTime))})
                 {' '}conflicts with{' '}
-                <span className="font-medium">{b.subjectCode}</span> ({DAY_SHORT[b.day]} {minutesToDisplay(timeToMinutes(b.startTime))}-{minutesToDisplay(timeToMinutes(b.endTime))})
+                <span className="font-medium">{b.subjectCode}</span> ({DAY_SHORT[b.day]} {minutesToDisplay(timeToMinutes(b.startTime))} – {minutesToDisplay(timeToMinutes(b.endTime))})
               </p>
             ))}
           </div>
         </div>
       )}
 
-      <div className="border border-slate-200 rounded-xl overflow-visible bg-white shadow-sm relative select-none">
+      <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-md relative select-none" style={{ maxHeight: '700px', display: 'flex', flexDirection: 'column' }}>
         {/* Header row */}
-        <div className="flex">
+        <div className="flex shrink-0">
           <div className="shrink-0" style={{ width: TIME_COL_WIDTH, height: HEADER_HEIGHT }}>
-            <div className="h-full flex items-center justify-center bg-slate-100 border-b border-r border-slate-200">
-              <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Time</span>
+            <div className="h-full flex items-center justify-center bg-gradient-to-b from-slate-50 to-slate-100 border-b border-r border-slate-200">
+              <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-widest">Time</span>
             </div>
           </div>
           {DAYS.map((day) => (
             <div key={day} className="flex-1 min-w-0" style={{ height: HEADER_HEIGHT }}>
-              <div className="h-full flex items-center justify-center bg-slate-100 border-b border-r border-slate-200 last:border-r-0">
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">{DAY_SHORT[day]}</span>
-                <span className="hidden sm:inline text-xs font-bold text-slate-700 uppercase tracking-wide ml-1">{day.slice(3)}</span>
+              <div className="h-full flex items-center justify-center bg-gradient-to-b from-slate-50 to-slate-100 border-b border-r border-slate-200 last:border-r-0">
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">{DAY_SHORT[day]}</span>
+                <span className="hidden sm:inline text-xs font-bold text-slate-700 uppercase tracking-wider ml-1">{day}</span>
               </div>
             </div>
           ))}
         </div>
 
-        {/* Grid body */}
+        {/* Scrollable Grid Body */}
+        <div style={{ overflowY: 'auto', flex: 1, paddingBottom: '20px' }}>        {/* Grid body */}
         <div ref={gridBodyRef} className="flex relative" style={{ height: gridHeight, overflow: 'visible' }}>
           {/* Time labels */}
-          <div className="shrink-0 relative border-r border-slate-200" style={{ width: TIME_COL_WIDTH }}>
+          <div className="shrink-0 relative border-r border-slate-200 bg-slate-50/50" style={{ width: TIME_COL_WIDTH }}>
             {timeLabels.map(({ label, top }, i) => (
-              <div key={i} className="absolute w-full text-right pr-2 -translate-y-1/2" style={{ top: `${top}px` }}>
-                <span className="text-[10px] text-slate-400 font-medium">{label}</span>
+              <div key={i} className="absolute w-full" style={{ top: `${top}px`, height: `${ROW_HEIGHT * 2}px`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span className="text-[11px] text-slate-500 font-semibold font-mono leading-none">{label}</span>
               </div>
             ))}
           </div>
@@ -503,7 +504,7 @@ export default function WeeklyScheduleGrid({
               <div
                 key={day}
                 data-day-col
-                className={`flex-1 min-w-0 relative border-r border-slate-100 last:border-r-0 ${isInteractive ? 'cursor-crosshair' : ''}`}
+                className={`flex-1 min-w-0 relative border-r border-slate-100 last:border-r-0 bg-white ${isInteractive ? 'cursor-crosshair hover:bg-blue-50/30 transition-colors duration-200' : ''}`}
                 onClick={(e) => handleCellClick(dayIdx, e)}
                 onMouseDown={(e) => handleMouseDown(dayIdx, e)}
                 onMouseMove={(e) => handleMouseMove(dayIdx, e)}
@@ -514,7 +515,7 @@ export default function WeeklyScheduleGrid({
                 {Array.from({ length: totalSlots }, (_, i) => (
                   <div
                     key={i}
-                    className={`absolute w-full ${i % 2 === 0 ? 'border-t border-slate-200' : 'border-t border-slate-100'} ${isInteractive && !dragState?.active ? 'hover:bg-blue-50/40' : ''}`}
+                    className={`absolute w-full ${i % 2 === 0 ? 'border-t border-slate-200' : 'border-t border-slate-100'}`}
                     style={{ top: `${i * ROW_HEIGHT}px`, height: `${ROW_HEIGHT}px` }}
                   />
                 ))}
@@ -547,21 +548,21 @@ export default function WeeklyScheduleGrid({
                     <div
                       key={block.id}
                       data-schedule-block="true"
-                      className={`absolute rounded-lg overflow-hidden ${isConflict ? 'ring-2 ring-red-500 ring-offset-1' : ''} ${isInteractive ? 'cursor-pointer hover:brightness-95 hover:shadow-lg' : ''} transition-all z-10`}
+                      className={`absolute rounded-lg overflow-hidden ${isConflict ? 'ring-2 ring-red-500 ring-offset-1' : ''} ${isInteractive ? 'cursor-pointer hover:brightness-95 hover:shadow-md transition-all duration-150' : ''} shadow-sm`}
                       style={{ ...style, left: '2px', right: '2px', backgroundColor: colors.bg, borderLeft: `3px solid ${colors.border}` }}
                       onClick={(e) => handleBlockClick(block, e)}
                       title={`${block.subjectCode} - ${block.subjectName}\n${block.instructor}\n${minutesToDisplay(timeToMinutes(block.startTime))} - ${minutesToDisplay(timeToMinutes(block.endTime))}${block.room ? `\n${block.room}` : ''}${isInteractive ? '\n\nClick to edit' : ''}`}
                     >
-                      <div className={`px-2 ${isSmall ? 'py-0.5' : 'py-1.5'} h-full flex flex-col justify-center`}>
-                        <p className="font-bold truncate leading-tight" style={{ fontSize: isSmall ? '10px' : '12px', color: colors.text }}>
+                      <div className={`px-2.5 ${isSmall ? 'py-1' : 'py-2'} h-full flex flex-col justify-center`}>
+                        <p className="font-bold truncate leading-snug" style={{ fontSize: isSmall ? '10px' : '12px', color: colors.text }}>
                           {block.subjectCode}
                         </p>
                         {!isSmall && (
-                          <p className="truncate leading-tight mt-0.5" style={{ fontSize: '10px', color: colors.text, opacity: 0.8 }}>
+                          <p className="truncate leading-snug mt-0.5" style={{ fontSize: '10px', color: colors.text, opacity: 0.85 }}>
                             {block.subjectName}
                           </p>
                         )}
-                        <p className="truncate leading-tight" style={{ fontSize: '10px', color: colors.text, opacity: 0.7, marginTop: isSmall ? 0 : 2 }}>
+                        <p className="truncate leading-snug" style={{ fontSize: '9px', color: colors.text, opacity: 0.7, marginTop: isSmall ? '2px' : '4px' }}>
                           {block.instructor}{block.room ? ` · ${block.room}` : ''}
                         </p>
                       </div>
@@ -574,13 +575,14 @@ export default function WeeklyScheduleGrid({
 
           {/* Inline form rendered below as fixed overlay */}
         </div>
+        </div>
 
         {/* Empty state hint */}
         {isInteractive && blocks.length === 0 && !inlineForm && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ top: HEADER_HEIGHT }}>
-            <div className="text-center text-slate-400">
+            <div className="text-center text-slate-400 space-y-2">
               <p className="text-sm font-medium">Click on the grid to add a schedule</p>
-              <p className="text-xs mt-1">or drag to select a time range</p>
+              <p className="text-xs">or drag to select a time range</p>
             </div>
           </div>
         )}
@@ -608,14 +610,14 @@ export default function WeeklyScheduleGrid({
 
       {/* Legend */}
       {blocks.length > 0 && (
-        <div className="flex flex-wrap gap-3 pt-1">
+        <div className="flex flex-wrap gap-4 pt-2">
           {[...new Set(blocks.map(b => b.subjectCode))].map(code => {
             const colors = colorMap[code];
             const block = blocks.find(b => b.subjectCode === code);
             return (
-              <div key={code} className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: colors.accent }} />
-                <span className="text-xs text-slate-600">{code}{block ? ` — ${block.subjectName}` : ''}</span>
+              <div key={code} className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: colors.accent }} />
+                <span className="text-xs text-slate-700 font-medium">{code}{block ? ` — ${block.subjectName}` : ''}</span>
               </div>
             );
           })}
