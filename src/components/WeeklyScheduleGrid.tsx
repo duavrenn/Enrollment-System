@@ -277,7 +277,7 @@ function InlineScheduleForm({
 
 // ─── Main Component ───
 export default function WeeklyScheduleGrid({
-  blocks, startHour = 7, endHour = 20, readOnly = false,
+  blocks, startHour = 7, endHour = 23, readOnly = false,
   subjects = [], faculty = [],
   onCreateSchedule, onUpdateSchedule, onDeleteSchedule, rawSchedules = [],
 }: WeeklyScheduleGridProps) {
@@ -310,7 +310,7 @@ export default function WeeklyScheduleGrid({
 
   const timeLabels = useMemo(() => {
     const labels: { label: string; top: number }[] = [];
-    for (let h = startHour; h <= endHour; h++) {
+    for (let h = startHour; h < endHour; h++) {
       labels.push({ label: minutesToDisplay(h * 60), top: (h - startHour) * 2 * ROW_HEIGHT });
     }
     return labels;
@@ -484,7 +484,7 @@ export default function WeeklyScheduleGrid({
         </div>
 
         {/* Scrollable Grid Body */}
-        <div style={{ overflowY: 'auto', flex: 1, paddingBottom: '20px' }}>        {/* Grid body */}
+        <div style={{ overflowY: 'auto', flex: 1 }}>        {/* Grid body */}
         <div ref={gridBodyRef} className="flex relative" style={{ height: gridHeight, overflow: 'visible' }}>
           {/* Time labels */}
           <div className="shrink-0 relative border-r border-slate-200 bg-slate-50/50" style={{ width: TIME_COL_WIDTH }}>

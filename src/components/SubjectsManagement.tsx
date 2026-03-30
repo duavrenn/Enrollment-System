@@ -331,9 +331,10 @@ export default function SubjectsManagement() {
             onClick={() => setCourseFilter('all')}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
               courseFilter === 'all'
-                ? 'bg-slate-900 text-white'
+                ? 'shadow-sm'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
+            style={courseFilter === 'all' ? { backgroundColor: '#1e293b', color: '#ffffff' } : undefined}
           >
             All Programs ({subjects.length})
           </button>

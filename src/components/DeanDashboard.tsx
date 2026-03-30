@@ -1130,14 +1130,14 @@ export default function DeanDashboard({ onLogout }: DeanDashboardProps) {
             ) : (
               <div className="space-y-4">
                 {programs.map((program) => (
-                  <div key={program.id} className="p-4 border rounded-lg hover:bg-slate-50">
+                  <div key={program.id} className={`p-4 border rounded-lg cursor-pointer transition-all ${selectedProgram?.id === program.id ? 'bg-blue-50 border-blue-300 shadow-md' : 'bg-white hover:bg-slate-50'}`}>
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <h4 className="text-slate-900">{program.program_code}</h4>
+                          <h4 className={`${selectedProgram?.id === program.id ? 'text-blue-900 font-semibold' : 'text-slate-900'}`}>{program.program_code}</h4>
                           <Badge variant="secondary">{program.studentCount || 0} students</Badge>
                         </div>
-                        <p className="text-sm text-slate-600">{program.program_name}</p>
+                        <p className={`text-sm ${selectedProgram?.id === program.id ? 'text-blue-700' : 'text-slate-600'}`}>{program.program_name}</p>
                         {program.description && (
                           <p className="text-xs text-slate-500 mt-1">{program.description}</p>
                         )}
