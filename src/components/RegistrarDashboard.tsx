@@ -716,6 +716,16 @@ export default function RegistrarDashboard({ onLogout }: RegistrarDashboardProps
       requirementStatuses.moral_certificate = student.moral_certificate_status || 'Pending';
     } else if (studentType === 'Returning' || studentType === 'returning') {
       requirementStatuses.form137 = student.form137_status || 'Pending';
+      requirementStatuses.birth_certificate = student.birth_certificate_status || 'Pending';
+      requirementStatuses.moral_certificate = student.moral_certificate_status || 'Pending';
+    } else {
+      // Continuing, Scholar, or any other type — show ALL requirement fields
+      requirementStatuses.form137 = student.form137_status || 'Pending';
+      requirementStatuses.form138 = student.form138_status || 'Pending';
+      requirementStatuses.tor = student.tor_status || 'Pending';
+      requirementStatuses.certificate_transfer = student.certificate_transfer_status || 'Pending';
+      requirementStatuses.birth_certificate = student.birth_certificate_status || 'Pending';
+      requirementStatuses.moral_certificate = student.moral_certificate_status || 'Pending';
     }
     
     console.log('Opening student record:', student.student_id, 'Initial form:', requirementStatuses);
@@ -745,6 +755,16 @@ export default function RegistrarDashboard({ onLogout }: RegistrarDashboardProps
         updateData.moral_certificate_status = editStudentForm.moral_certificate || 'Pending';
       } else if (studentType === 'Returning' || studentType === 'returning') {
         updateData.form137_status = editStudentForm.form137 || 'Pending';
+        updateData.birth_certificate_status = editStudentForm.birth_certificate || 'Pending';
+        updateData.moral_certificate_status = editStudentForm.moral_certificate || 'Pending';
+      } else {
+        // Continuing, Scholar, or any other type — save ALL requirement fields
+        updateData.form137_status = editStudentForm.form137 || 'Pending';
+        updateData.form138_status = editStudentForm.form138 || 'Pending';
+        updateData.tor_status = editStudentForm.tor || 'Pending';
+        updateData.certificate_transfer_status = editStudentForm.certificate_transfer || 'Pending';
+        updateData.birth_certificate_status = editStudentForm.birth_certificate || 'Pending';
+        updateData.moral_certificate_status = editStudentForm.moral_certificate || 'Pending';
       }
       
       // Add student classification
@@ -3045,25 +3065,164 @@ export default function RegistrarDashboard({ onLogout }: RegistrarDashboardProps
                       </div>
                     </>
                   ) : selectedRecord.student_type === 'Returning' || selectedRecord.student_type === 'returning' ? (
-                    <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3">
-                      <Label className="text-sm text-slate-700">Form 137 (Report Card)</Label>
-                      <Select
-                        value={editStudentForm.form137 || 'Pending'}
-                        onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, form137: val }))}
-                      >
-                        <SelectTrigger className="h-8 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Pending">Pending</SelectItem>
-                          <SelectItem value="Submitted">Submitted</SelectItem>
-                          <SelectItem value="Verified">Verified</SelectItem>
-                          <SelectItem value="Incomplete">Incomplete</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    <>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3 border-b border-slate-100">
+                        <Label className="text-sm text-slate-700">Form 137 (Report Card)</Label>
+                        <Select
+                          value={editStudentForm.form137 || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, form137: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3 border-b border-slate-100">
+                        <Label className="text-sm text-slate-700">Birth Certificate</Label>
+                        <Select
+                          value={editStudentForm.birth_certificate || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, birth_certificate: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3">
+                        <Label className="text-sm text-slate-700">Good Moral Certificate</Label>
+                        <Select
+                          value={editStudentForm.moral_certificate || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, moral_certificate: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </>
                   ) : (
-                    <p className="px-4 py-3 text-sm text-slate-500">No requirements configured for this student type.</p>
+                    <>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3 border-b border-slate-100">
+                        <Label className="text-sm text-slate-700">Form 137 (Report Card)</Label>
+                        <Select
+                          value={editStudentForm.form137 || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, form137: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3 border-b border-slate-100">
+                        <Label className="text-sm text-slate-700">Form 138 (Transcript of Records)</Label>
+                        <Select
+                          value={editStudentForm.form138 || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, form138: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3 border-b border-slate-100">
+                        <Label className="text-sm text-slate-700">Transcript of Records (TOR)</Label>
+                        <Select
+                          value={editStudentForm.tor || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, tor: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3 border-b border-slate-100">
+                        <Label className="text-sm text-slate-700">Certificate of Transfer</Label>
+                        <Select
+                          value={editStudentForm.certificate_transfer || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, certificate_transfer: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3 border-b border-slate-100">
+                        <Label className="text-sm text-slate-700">Birth Certificate</Label>
+                        <Select
+                          value={editStudentForm.birth_certificate || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, birth_certificate: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid grid-cols-[1fr_140px] items-center px-4 py-3">
+                        <Label className="text-sm text-slate-700">Good Moral Certificate</Label>
+                        <Select
+                          value={editStudentForm.moral_certificate || 'Pending'}
+                          onValueChange={(val: string) => setEditStudentForm((p: any) => ({ ...p, moral_certificate: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Submitted">Submitted</SelectItem>
+                            <SelectItem value="Verified">Verified</SelectItem>
+                            <SelectItem value="Incomplete">Incomplete</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </>
                   )}
                 </div>
               </div>

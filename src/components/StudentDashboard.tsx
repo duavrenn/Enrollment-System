@@ -57,6 +57,7 @@ import {
   SelectValue,
 } from './ui/select';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import WeeklyScheduleGrid, { ScheduleBlock, normalizeDay } from './WeeklyScheduleGrid';
 
 interface StudentDashboardProps {
   onLogout: () => void;
@@ -141,6 +142,7 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
   const [reqActiveTab, setReqActiveTab] = useState('initial');
   const [uploadingReq, setUploadingReq] = useState<string | null>(null);
   const [incForm, setIncForm] = useState({ requirement_name: '' });
+  const [incFile, setIncFile] = useState<File | null>(null);
 
   // Promissory note state
   const [promissoryNotes, setPromissoryNotes] = useState<any[]>([]);
@@ -601,7 +603,11 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
               room: es.room || es.schedule_room || (firstOption?.room) || '',
               subject_id: es.subject_id || es.subject?.id,
               schedule_id: es.schedule_id || null,
-              scheduleOptions: es.schedule_options || []
+              scheduleOptions: es.schedule_options || [],
+              // structured schedule fields for the weekly grid
+              day: es.schedule_day || firstOption?.day || '',
+              start_time: es.schedule_start_time || firstOption?.start_time || '',
+              end_time: es.schedule_end_time || firstOption?.end_time || '',
             };
           })
         );
@@ -3312,71 +3318,93 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
       );
     }
 
-    // Group schedule by day for better display
-    const scheduleByDay: Record<string, any[]> = {};
-    currentCourses.forEach((course: any) => {
-      if (course.schedule) {
-        const parts = course.schedule.split(' ');
-        const day = parts[0] || 'TBA';
-        const time = parts.slice(1).join(' ') || 'TBA';
-        if (!scheduleByDay[day]) {
-          scheduleByDay[day] = [];
-        }
-        scheduleByDay[day].push({
-          code: course.code,
-          name: course.name,
-          time,
-          room: course.room || 'TBA',
-          instructor: course.instructor || 'TBA'
-        });
-      }
-    });
+    // Build schedule blocks for the weekly grid
+    const scheduleBlocks: ScheduleBlock[] = currentCourses
+      .map((course: any, idx: number) => {
+        // Try structured fields first, then parse legacy day_time string
+        let day = course.day || '';
+        let startTime = course.start_time || '';
+        let endTime = course.end_time || '';
 
-    const daysOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const sortedDays = Object.keys(scheduleByDay).sort((a, b) => {
-      const aIndex = daysOrder.indexOf(a);
-      const bIndex = daysOrder.indexOf(b);
-      if (aIndex === -1) return 1;
-      if (bIndex === -1) return -1;
-      return aIndex - bIndex;
-    });
+        if ((!day || !startTime || !endTime) && course.schedule) {
+          // Parse legacy format like "Monday 08:00-09:30"
+          const parts = course.schedule.split(' ');
+          if (parts.length >= 2) {
+            day = parts[0];
+            const timeParts = parts.slice(1).join(' ').split('-');
+            if (timeParts.length === 2) {
+              startTime = timeParts[0].trim();
+              endTime = timeParts[1].trim();
+            }
+          }
+        }
+
+        if (!day || !startTime || !endTime) return null;
+
+        return {
+          id: course.schedule_id || `course-${idx}`,
+          subjectCode: course.code,
+          subjectName: course.name,
+          instructor: course.instructor || 'TBA',
+          day: normalizeDay(day),
+          startTime,
+          endTime,
+          room: course.room || '',
+        } as ScheduleBlock;
+      })
+      .filter(Boolean) as ScheduleBlock[];
 
     return (
       <div>
         <Card className="border-0 shadow-lg p-6">
-          <h3 className="text-lg font-semibold mb-4">My Class Schedule</h3>
-          
-          {currentEnrollment && (
-            <div className="mb-6 text-sm text-slate-600">
-              <p>School Year: {currentEnrollment.school_year || 'N/A'}</p>
-              <p>Semester: {currentEnrollment.semester || 'N/A'}</p>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-lg font-semibold">My Class Schedule</h3>
+              {currentEnrollment && (
+                <p className="text-sm text-slate-500 mt-1">
+                  {currentEnrollment.school_year || ''} • {currentEnrollment.semester || ''} Semester
+                </p>
+              )}
             </div>
+            <Badge className="bg-blue-100 text-blue-700 border-0">
+              {currentCourses.length} subject{currentCourses.length !== 1 ? 's' : ''}
+            </Badge>
+          </div>
+
+          {scheduleBlocks.length === 0 ? (
+            <div className="py-12 text-center text-slate-500">
+              <CalendarIcon className="h-10 w-10 mx-auto text-slate-300 mb-3" />
+              <p className="text-sm">No schedule available yet. Your schedule will appear here once subjects are assigned with time slots.</p>
+            </div>
+          ) : (
+            <WeeklyScheduleGrid blocks={scheduleBlocks} startHour={7} endHour={20} readOnly={true} />
           )}
 
-          {sortedDays.length === 0 ? (
-            <p className="text-slate-500 text-center py-8">No schedule available</p>
-          ) : (
-            <div className="space-y-4">
-              {sortedDays.map((day) => (
-                <div key={day} className="border rounded-lg p-4">
-                  <h4 className="font-semibold text-slate-900 mb-3">{day}</h4>
-                  <div className="space-y-2">
-                    {scheduleByDay[day].map((item, index) => (
-                      <div key={index} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <Badge className="bg-blue-100 text-blue-700 border-0">{item.code}</Badge>
-                            <span className="text-slate-900">{item.name}</span>
-                          </div>
-                          <p className="text-sm text-slate-500">
-                            {item.time} • Room: {item.room} • Instructor: {item.instructor}
-                          </p>
+          {/* Fallback list view for subjects without structured schedule data */}
+          {currentCourses.length > 0 && scheduleBlocks.length < currentCourses.length && (
+            <div className="mt-6 pt-4 border-t border-slate-200">
+              <h4 className="text-sm font-semibold text-slate-700 mb-3">Subjects with unstructured schedule</h4>
+              <div className="space-y-2">
+                {currentCourses
+                  .filter((c: any) => {
+                    const hasStructured = (c.day && c.start_time && c.end_time) || (c.schedule && c.schedule.match(/^\w+ \d{2}:\d{2}-\d{2}:\d{2}$/));
+                    return !hasStructured;
+                  })
+                  .map((c: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-blue-100 text-blue-700 border-0 text-xs">{c.code}</Badge>
+                          <span className="text-sm font-medium">{c.name}</span>
                         </div>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {c.schedule || 'TBA'} • {c.room || 'Room TBA'} • {c.instructor || 'TBA'}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                      <Badge variant="secondary" className="text-xs">{c.units} units</Badge>
+                    </div>
+                  ))}
+              </div>
             </div>
           )}
         </Card>
@@ -4246,8 +4274,8 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
             {/* Upload new INC */}
             <div className="p-4 bg-blue-50 rounded-xl border border-blue-200 mb-4">
               <p className="text-sm font-medium text-blue-800 mb-3">Submit New INC Requirement</p>
-              <div className="flex gap-3 items-end flex-wrap">
-                <div className="flex-1 min-w-[200px]">
+              <div className="space-y-3">
+                <div>
                   <Label className="text-xs">Requirement Name</Label>
                   <Input
                     placeholder="e.g. Medical Certificate"
@@ -4256,24 +4284,46 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
                     className="mt-1"
                   />
                 </div>
-                <label className="cursor-pointer">
+                <div>
+                  <Label className="text-xs">Upload File</Label>
                   <input
                     type="file"
-                    className="hidden"
                     id="inc-upload-input"
                     accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"
+                    className="mt-1 block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (file && incForm.requirement_name) {
-                        handleIncUpload(file, incForm.requirement_name);
-                        setIncForm(prev => ({ ...prev, requirement_name: '' }));
-                      }
+                      setIncFile(file || null);
                     }}
                   />
-                  <span className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors">
-                    <Upload className="h-4 w-4" /> Upload INC Doc
-                  </span>
-                </label>
+                  {incFile && (
+                    <p className="text-xs text-green-600 mt-1">Selected: {incFile.name}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{ backgroundColor: (!incForm.requirement_name.trim() || !incFile || uploadingReq !== null) ? '#93c5fd' : '#2563eb' }}
+                  disabled={!incForm.requirement_name.trim() || !incFile || uploadingReq !== null}
+                  onMouseOver={(e) => { if (!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = '#1d4ed8'; }}
+                  onMouseOut={(e) => { if (!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = '#2563eb'; }}
+                  onClick={async () => {
+                    if (incFile && incForm.requirement_name.trim()) {
+                      await handleIncUpload(incFile, incForm.requirement_name.trim());
+                      setIncForm({ requirement_name: '' });
+                      setIncFile(null);
+                      // Reset the file input
+                      const fileInput = document.getElementById('inc-upload-input') as HTMLInputElement;
+                      if (fileInput) fileInput.value = '';
+                    }
+                  }}
+                >
+                  {uploadingReq ? (
+                    <><Loader2 className="h-4 w-4 animate-spin" /> Submitting...</>
+                  ) : (
+                    <><Send className="h-4 w-4" /> Submit Requirement</>
+                  )}
+                </button>
               </div>
             </div>
 

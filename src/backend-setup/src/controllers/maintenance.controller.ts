@@ -484,11 +484,20 @@ export const getSubjectSchedules = async (req: AuthRequest, res: Response) => {
 export const createSubjectSchedule = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params; // subject id
-    const { day_time, room, instructor, capacity } = req.body;
+    let { day_time, day, start_time, end_time, room, instructor, capacity } = req.body;
+
+    // Auto-generate day_time from structured fields if provided
+    if (day && start_time && end_time) {
+      day_time = `${day} ${start_time}-${end_time}`;
+    }
+    if (!day_time) {
+      return res.status(400).json({ success: false, message: 'Schedule time is required' });
+    }
+
     try {
       const result = await run(
-        `INSERT INTO subject_schedules (subject_id, day_time, room, instructor, capacity) VALUES (?, ?, ?, ?, ?)`,
-        [id, day_time, room || null, instructor || null, capacity || 0]
+        `INSERT INTO subject_schedules (subject_id, day_time, day, start_time, end_time, room, instructor, capacity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, day_time, day || null, start_time || null, end_time || null, room || null, instructor || null, capacity || 0]
       );
 
       return res.status(201).json({ success: true, message: 'Schedule created', data: { id: result.lastInsertRowid } });
@@ -514,8 +523,8 @@ export const createSubjectSchedule = async (req: AuthRequest, res: Response) => 
           `);
           // retry insert
           const retry = await run(
-            `INSERT INTO subject_schedules (subject_id, day_time, room, instructor, capacity) VALUES (?, ?, ?, ?, ?)`,
-            [id, day_time, room || null, instructor || null, capacity || 0]
+            `INSERT INTO subject_schedules (subject_id, day_time, day, start_time, end_time, room, instructor, capacity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [id, day_time, day || null, start_time || null, end_time || null, room || null, instructor || null, capacity || 0]
           );
           return res.status(201).json({ success: true, message: 'Schedule created', data: { id: retry.lastInsertRowid } });
         } catch (retryErr) {
@@ -534,11 +543,16 @@ export const createSubjectSchedule = async (req: AuthRequest, res: Response) => 
 export const updateSubjectSchedule = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params; // schedule id
-    const { day_time, room, instructor, capacity, is_active } = req.body;
+    let { day_time, day, start_time, end_time, room, instructor, capacity, is_active } = req.body;
+
+    // Auto-generate day_time from structured fields if provided
+    if (day && start_time && end_time) {
+      day_time = `${day} ${start_time}-${end_time}`;
+    }
 
     await run(
-      `UPDATE subject_schedules SET day_time = ?, room = ?, instructor = ?, capacity = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?`,
-      [day_time, room || null, instructor || null, capacity || 0, is_active ? 1 : 0, id]
+      `UPDATE subject_schedules SET day_time = ?, day = ?, start_time = ?, end_time = ?, room = ?, instructor = ?, capacity = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?`,
+      [day_time, day || null, start_time || null, end_time || null, room || null, instructor || null, capacity || 0, is_active ? 1 : 0, id]
     );
 
     res.json({ success: true, message: 'Schedule updated' });

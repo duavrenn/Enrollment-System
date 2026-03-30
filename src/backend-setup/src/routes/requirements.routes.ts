@@ -48,10 +48,10 @@ router.put('/student/:requirement_id/hard-copy', authenticate, authorize('studen
 router.post('/student/ovr', authenticate, authorize('student'), submitOvrRequest);
 
 // ─── Registrar Routes ───
-router.get('/registrar/list', authenticate, authorize('registrar', 'superadmin'), getRequirementsForReview);
-router.put('/registrar/:id/status', authenticate, authorize('registrar', 'superadmin'), updateRequirementStatus);
-router.put('/registrar/:id/hard-copy-confirm', authenticate, authorize('registrar', 'superadmin'), confirmHardCopyReceipt);
-router.get('/registrar/ovr', authenticate, authorize('registrar', 'superadmin'), getOvrRequests);
-router.put('/registrar/ovr/:id', authenticate, authorize('registrar', 'superadmin'), evaluateOvrRequest);
+router.get('/registrar/list', authenticate, authorize('registrar', 'admin', 'superadmin'), getRequirementsForReview);
+router.put('/registrar/:id/status', authenticate, authorize('registrar', 'admin', 'superadmin'), updateRequirementStatus);
+router.put('/registrar/:id/hard-copy-confirm', authenticate, authorize('registrar', 'admin', 'superadmin'), confirmHardCopyReceipt);
+router.get('/registrar/ovr', authenticate, authorize('registrar', 'admin', 'superadmin'), getOvrRequests);
+router.put('/registrar/ovr/:id', authenticate, authorize('registrar', 'admin', 'superadmin'), evaluateOvrRequest);
 
 export default router;

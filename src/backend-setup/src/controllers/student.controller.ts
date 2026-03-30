@@ -208,7 +208,8 @@ export const getEnrollmentSubjectsDebug = async (req: AuthRequest, res: Response
 
     const rows = await query(
       `SELECT e.id as enrollment_id, e.school_year, e.semester, es.id as enrollment_subject_id, es.subject_id, es.schedule_id as assigned_schedule_id, es.schedule as assigned_schedule_text, s.subject_code, s.subject_name,
-              ss.day_time as schedule_day_time, ss.room as schedule_room, ss.instructor as schedule_instructor
+              ss.day_time as schedule_day_time, ss.room as schedule_room, ss.instructor as schedule_instructor,
+              ss.day as schedule_day, ss.start_time as schedule_start_time, ss.end_time as schedule_end_time
        FROM enrollments e
        JOIN enrollment_subjects es ON es.enrollment_id = e.id
        JOIN subjects s ON s.id = es.subject_id
@@ -361,9 +362,39 @@ export const getEnrollmentDocuments = async (req: AuthRequest, res: Response) =>
       enrollment ? [enrollmentId, enrollment.student_id] : [enrollmentId]
     );
 
+    // Also include verified requirements from student_requirements table
+    let allDocs = [...documents];
+    if (enrollment) {
+      const verifiedReqs = await query(
+        `SELECT id, student_id, requirement_name, file_name, file_path, status, created_at as upload_date
+         FROM student_requirements
+         WHERE student_id = ? AND status = 'Verified' AND file_path IS NOT NULL`,
+        [enrollment.student_id]
+      );
+      const existingTypes = new Set(documents.map((d: any) => (d.document_type || '').toLowerCase()));
+      for (const req of verifiedReqs) {
+        const docType = (req.requirement_name || '').toLowerCase().replace(/\s+/g, '_');
+        if (!existingTypes.has(docType)) {
+          allDocs.push({
+            id: `req-${req.id}`,
+            student_id: req.student_id,
+            enrollment_id: parseInt(enrollmentId as string),
+            document_type: docType,
+            file_name: req.file_name,
+            file_path: req.file_path,
+            file_size: null,
+            upload_date: req.upload_date,
+            status: 'submitted',
+            source: 'requirement'
+          });
+          existingTypes.add(docType);
+        }
+      }
+    }
+
     res.json({
       success: true,
-      data: documents
+      data: allDocs
     });
   } catch (error) {
     console.error('Get enrollment documents error:', error);

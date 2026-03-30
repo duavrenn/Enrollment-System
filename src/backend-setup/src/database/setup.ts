@@ -814,6 +814,9 @@ async function setupDatabase() {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         subject_id INTEGER NOT NULL,
         day_time TEXT NOT NULL,
+        day TEXT,
+        start_time TEXT,
+        end_time TEXT,
         room TEXT,
         instructor TEXT,
         capacity INTEGER DEFAULT 0,
@@ -825,6 +828,11 @@ async function setupDatabase() {
     `);
     console.log('✅ Subject schedules table created');
     db.exec('CREATE INDEX IF NOT EXISTS idx_subject_schedules_subject ON subject_schedules(subject_id)');
+
+    // Add day, start_time, end_time columns if they don't exist (migration for older DBs)
+    try { db.exec("ALTER TABLE subject_schedules ADD COLUMN day TEXT"); } catch {}
+    try { db.exec("ALTER TABLE subject_schedules ADD COLUMN start_time TEXT"); } catch {}
+    try { db.exec("ALTER TABLE subject_schedules ADD COLUMN end_time TEXT"); } catch {}
 
     // Add schedule_id column to enrollment_subjects for referencing selected schedule (if not exists)
     try {
@@ -1478,6 +1486,17 @@ async function setupDatabase() {
 
       // Mark Juan as grades complete for Year 1
       db.prepare('UPDATE students SET grades_complete = 1 WHERE id = ?').run(juanId);
+
+      // Since Juan is Continuing, his previously submitted docs should reflect as Verified
+      db.prepare(`UPDATE students SET 
+        form137_status = 'Verified',
+        form138_status = 'Verified',
+        birth_certificate_status = 'Verified',
+        moral_certificate_status = 'Verified',
+        tor_status = 'Verified',
+        certificate_transfer_status = 'Pending'
+        WHERE id = ?`).run(juanId);
+      console.log('✅ Juan requirement statuses updated (Continuing student)');
 
       // Seed Juan's Year 1 completed enrollments (2025-2026, all 3 trimesters)
       const juanTrimesters = ['1st', '2nd', '3rd'];

@@ -176,7 +176,8 @@ export const getEnrollmentDetails = async (req: AuthRequest, res: Response) => {
     // Now attempt to include schedule details via LEFT JOIN; this will work even if schedules table missing (LEFT JOIN)
     let subjects = await query(
       `SELECT es.*, s.subject_code, s.subject_name, s.units, s.description,
-              ss.id as schedule_id, ss.day_time as schedule_day_time, ss.room as schedule_room, ss.instructor as schedule_instructor
+              ss.id as schedule_id, ss.day_time as schedule_day_time, ss.room as schedule_room, ss.instructor as schedule_instructor,
+              ss.day as schedule_day, ss.start_time as schedule_start_time, ss.end_time as schedule_end_time
        FROM enrollment_subjects es
        JOIN subjects s ON es.subject_id = s.id
        LEFT JOIN subject_schedules ss ON es.schedule_id = ss.id
@@ -188,7 +189,7 @@ export const getEnrollmentDetails = async (req: AuthRequest, res: Response) => {
     try {
       const subjectsWithSchedules = await Promise.all(subjects.map(async (es: any) => {
         try {
-          const opts = await query('SELECT id, day_time, room, instructor FROM subject_schedules WHERE subject_id = ? AND is_active = 1 ORDER BY id', [es.subject_id || es.subject_id]);
+          const opts = await query('SELECT id, day_time, day, start_time, end_time, room, instructor FROM subject_schedules WHERE subject_id = ? AND is_active = 1 ORDER BY id', [es.subject_id || es.subject_id]);
           return { ...es, schedule_options: opts || [] };
         } catch (e) {
           // schedules table may not exist

@@ -28,7 +28,9 @@ import {
   Check as CheckIcon,
   Loader2,
   Search,
-  RefreshCw
+  RefreshCw,
+  ChevronRight,
+  ShieldCheck
 } from 'lucide-react';
 import { adminService } from '../services/admin.service';
 import { enrollmentService } from '../services/enrollment.service';
@@ -41,6 +43,7 @@ import analyticsService from '../services/analytics.service';
 import logsService from '../services/logs.service';
 import coursesService from '../services/courses.service';
 import { preRegistrationService } from '../services/preregistration.service';
+import { registrarService } from '../services/registrar.service';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
 import { ScrollArea } from './ui/scroll-area';
@@ -254,6 +257,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
   const [sdDocuments, setSDDocuments] = useState<any[]>([]);
   const [sdLoading, setSDLoading] = useState(false);
 
+  // Requirements Management state (same data as registrar)
+  const [adminReqList, setAdminReqList] = useState<any[]>([]);
+  const [adminReqLoading, setAdminReqLoading] = useState(false);
+  const [adminReqTab, setAdminReqTab] = useState('all');
+  const [expandedAdminReqStudents, setExpandedAdminReqStudents] = useState<Set<string>>(new Set());
+
   // Confirmation dialog state
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmData, setConfirmData] = useState<any>({
@@ -322,7 +331,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
 
   // Load Student Documents enrollments when section is active
   useEffect(() => {
-    if (activeSection === 'Student Documents' && sdEnrollments.length === 0) {
+    if (activeSection === 'Student Document Requirements' && sdEnrollments.length === 0) {
       const loadEnrollments = async () => {
         try {
           setSDLoading(true);
@@ -506,6 +515,19 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
       }
 
 
+
+      // Fetch requirements for admin review
+      if (activeSection === 'Student Document Requirements') {
+        try {
+          setAdminReqLoading(true);
+          const reqResp = await registrarService.getRequirementsForReview();
+          setAdminReqList(reqResp?.requirements || []);
+        } catch (err) {
+          console.error('Failed to load requirements data:', err);
+        } finally {
+          setAdminReqLoading(false);
+        }
+      }
 
       // Fetch students
       if (activeSection === 'Manage Students' || activeSection === 'SHS Grades' || activeSection === 'College Grades') {
@@ -2871,134 +2893,273 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
     );
   };
 
-  const renderStudentDocumentsContent = () => {
-    // Fetch documents when enrollment is selected
+  // ─── Admin Requirements Management (same data as registrar) ───
+  const refreshAdminReqData = async () => {
+    try {
+      setAdminReqLoading(true);
+      const reqResp = await registrarService.getRequirementsForReview();
+      setAdminReqList(reqResp?.requirements || []);
+    } catch (err) {
+      console.error('Failed to refresh requirements:', err);
+    } finally {
+      setAdminReqLoading(false);
+    }
+  };
+
+  const adminReqStatusBadge = (status: string) => {
+    const map: Record<string, string> = {
+      Pending: 'bg-amber-100 text-amber-700 border-amber-200',
+      Submitted: 'bg-blue-100 text-blue-700 border-blue-200',
+      Received: 'bg-cyan-100 text-cyan-700 border-cyan-200',
+      Verified: 'bg-green-100 text-green-700 border-green-200',
+      Rejected: 'bg-red-100 text-red-700 border-red-200',
+      Incomplete: 'bg-orange-100 text-orange-700 border-orange-200',
+      Approved: 'bg-green-100 text-green-700 border-green-200',
+      Denied: 'bg-red-100 text-red-700 border-red-200',
+    };
+    return (
+      <Badge className={`${map[status] || 'bg-slate-100 text-slate-600'} border text-xs`}>{status}</Badge>
+    );
+  };
+
+  const renderStudentDocumentRequirementsContent = () => {
+    // ── Requirements tab helpers ──
+    const docGrouped: Record<string, { studentName: string; studentNumber: string; course: string; studentType: string; requirements: any[] }> = {};
+    adminReqList.forEach((req: any) => {
+      const key = `${req.first_name} ${req.last_name}`;
+      if (!docGrouped[key]) {
+        docGrouped[key] = { studentName: key, studentNumber: req.student_number || '', course: req.course || '', studentType: req.student_type || '', requirements: [] };
+      }
+      docGrouped[key].requirements.push(req);
+    });
+    const docGroups = Object.values(docGrouped);
+    const submittedGroups = docGroups.filter(g => g.requirements.some((r: any) => r.status !== 'Pending' || r.file_name));
+    const allGroups = docGroups;
+    const reqDisplayGroups = adminReqTab === 'submitted' ? submittedGroups : allGroups;
+
+    const toggleStudent = (name: string) => {
+      setExpandedAdminReqStudents(prev => { const next = new Set(prev); if (next.has(name)) next.delete(name); else next.add(name); return next; });
+    };
+
+    // ── Student Documents tab helpers ──
     const handleSelectEnrollment = async (enrollment: any) => {
       setSDSelectedEnrollment(enrollment);
       try {
         setSDLoading(true);
         const response = await studentService.getEnrollmentDocuments(enrollment.id);
         setSDDocuments(response?.data || []);
-      } catch (err) {
-        console.error('Failed to load documents:', err);
-        setSDDocuments([]);
-      } finally {
-        setSDLoading(false);
-      }
+      } catch (err) { console.error('Failed to load documents:', err); setSDDocuments([]); }
+      finally { setSDLoading(false); }
     };
-
-    // Get document status
     const getDocumentStatus = (docType: string) => {
       const doc = sdDocuments.find(d => d.document_type === docType);
       if (!doc) return { status: 'missing', label: 'Missing', color: 'text-red-600', bg: 'bg-red-50' };
       if (doc.status === 'marked_to_follow') return { status: 'to_follow', label: 'Marked to Follow', color: 'text-amber-600', bg: 'bg-amber-50' };
       return { status: 'submitted', label: 'Submitted', color: 'text-green-600', bg: 'bg-green-50' };
     };
-
     const filteredEnrollments = sdEnrollments.filter(e =>
-      !sdSearchStudent || 
-      e.student_id?.toString().includes(sdSearchStudent) ||
-      e.student_name?.toLowerCase().includes(sdSearchStudent.toLowerCase())
+      !sdSearchStudent || e.student_id?.toString().includes(sdSearchStudent) || e.student_name?.toLowerCase().includes(sdSearchStudent.toLowerCase())
     );
+
+    // ── Active inner tab ──
+    const isDocumentsTab = adminReqTab === 'student-documents';
 
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Student List */}
-          <div className="lg:col-span-1">
-            <Card className="border-0 shadow-md sticky top-4">
-              <div className="p-4 border-b border-slate-200 bg-gradient-to-r from-blue-50 to-indigo-50">
-                <h3 className="font-semibold text-slate-900 text-sm mb-3">Search Students</h3>
-                <Input 
-                  placeholder="Student ID or Name"
-                  value={sdSearchStudent}
-                  onChange={(e) => setSDSearchStudent(e.target.value)}
-                  className="bg-white"
-                />
-              </div>
-              <ScrollArea className="h-[500px]">
-                <div className="divide-y divide-slate-200">
-                  {filteredEnrollments.length === 0 ? (
-                    <div className="p-4 text-center text-sm text-slate-500">
-                      {sdLoading ? 'Loading...' : 'No enrollments found'}
-                    </div>
-                  ) : (
-                    filteredEnrollments.map((enrollment) => (
-                      <button
-                        key={enrollment.id}
-                        onClick={() => handleSelectEnrollment(enrollment)}
-                        className={`w-full p-3 text-left transition-colors ${
-                          sdSelectedEnrollment?.id === enrollment.id 
-                            ? 'bg-blue-50 border-l-4 border-blue-600' 
-                            : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        <p className="font-medium text-sm text-slate-900">{enrollment.student_name}</p>
-                        <p className="text-xs text-slate-600 mt-1">ID: {enrollment.student_id}</p>
-                        <p className="text-xs text-slate-500 mt-1">{enrollment.course_name} - {enrollment.year_level}</p>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </ScrollArea>
-            </Card>
-          </div>
+        {/* Top-level Tab Navigation */}
+        <div className="flex gap-2 flex-wrap">
+          {[
+            { key: 'all', label: 'All Requirements', count: allGroups.length },
+            { key: 'submitted', label: 'Submitted Requirements', count: submittedGroups.length },
+            { key: 'student-documents', label: 'Student Documents', count: sdEnrollments.length },
+          ].map(tab => (
+            <button
+              key={tab.key}
+              onClick={() => setAdminReqTab(tab.key)}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all outline-none ${
+                adminReqTab === tab.key
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              {tab.label}
+              {tab.count > 0 && (
+                <span className={`ml-2 px-1.5 py-0.5 rounded-full text-xs ${
+                  adminReqTab === tab.key ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
+                }`}>{tab.count}</span>
+              )}
+            </button>
+          ))}
+        </div>
 
-          {/* Documents View */}
-          <div className="lg:col-span-2">
-            {!sdSelectedEnrollment ? (
-              <Card className="border-2 border-dashed border-slate-300 bg-gradient-to-br from-slate-50 to-slate-100">
-                <div className="flex flex-col items-center justify-center py-16 px-6">
-                  <FileText className="h-16 w-16 text-slate-300 mb-4" />
-                  <h3 className="text-slate-900 font-semibold text-lg mb-2">Select a Student</h3>
-                  <p className="text-slate-600 text-center">Choose a student from the list to view their document submissions</p>
+        {/* ════════ Student Documents Tab ════════ */}
+        {isDocumentsTab && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Student List */}
+            <div className="lg:col-span-1">
+              <Card className="border-0 shadow-md sticky top-4">
+                <div className="p-4 border-b border-slate-200 bg-gradient-to-r from-blue-50 to-indigo-50">
+                  <h3 className="font-semibold text-slate-900 text-sm mb-3">Search Students</h3>
+                  <Input placeholder="Student ID or Name" value={sdSearchStudent} onChange={(e) => setSDSearchStudent(e.target.value)} className="bg-white" />
                 </div>
+                <ScrollArea className="h-[500px]">
+                  <div className="divide-y divide-slate-200">
+                    {filteredEnrollments.length === 0 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">{sdLoading ? 'Loading...' : 'No enrollments found'}</div>
+                    ) : (
+                      filteredEnrollments.map((enrollment) => (
+                        <button key={enrollment.id} onClick={() => handleSelectEnrollment(enrollment)}
+                          className={`w-full p-3 text-left transition-colors ${sdSelectedEnrollment?.id === enrollment.id ? 'bg-blue-50 border-l-4 border-blue-600' : 'hover:bg-slate-50'}`}>
+                          <p className="font-medium text-sm text-slate-900">{enrollment.student_name}</p>
+                          <p className="text-xs text-slate-600 mt-1">ID: {enrollment.student_id}</p>
+                          <p className="text-xs text-slate-500 mt-1">{enrollment.course_name} - {enrollment.year_level}</p>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
               </Card>
-            ) : (
-              <Card className="border-0 shadow-md">
-                <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-blue-50 to-indigo-50">
-                  <h3 className="font-semibold text-slate-900 text-lg">{sdSelectedEnrollment.student_name}</h3>
-                  <p className="text-sm text-slate-600 mt-1">Student ID: {sdSelectedEnrollment.student_id} | {sdSelectedEnrollment.course_name}</p>
-                </div>
+            </div>
 
-                {sdLoading ? (
-                  <div className="p-8 text-center">
-                    <Loader2 className="h-6 w-6 animate-spin mx-auto text-blue-600" />
-                    <p className="text-slate-600 mt-2">Loading documents...</p>
+            {/* Documents View */}
+            <div className="lg:col-span-2">
+              {!sdSelectedEnrollment ? (
+                <Card className="border-2 border-dashed border-slate-300 bg-gradient-to-br from-slate-50 to-slate-100">
+                  <div className="flex flex-col items-center justify-center py-16 px-6">
+                    <FileText className="h-16 w-16 text-slate-300 mb-4" />
+                    <h3 className="text-slate-900 font-semibold text-lg mb-2">Select a Student</h3>
+                    <p className="text-slate-600 text-center">Choose a student from the list to view their document submissions</p>
                   </div>
-                ) : sdDocuments.length === 0 ? (
-                  <div className="p-8 text-center text-slate-600">
-                    <AlertCircle className="h-8 w-8 mx-auto text-amber-600 mb-2" />
-                    <p>No documents found for this enrollment</p>
+                </Card>
+              ) : (
+                <Card className="border-0 shadow-md">
+                  <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-blue-50 to-indigo-50">
+                    <h3 className="font-semibold text-slate-900 text-lg">{sdSelectedEnrollment.student_name}</h3>
+                    <p className="text-sm text-slate-600 mt-1">Student ID: {sdSelectedEnrollment.student_id} | {sdSelectedEnrollment.course_name}</p>
                   </div>
-                ) : (
-                  <div className="p-6 space-y-3">
-                    {sdDocuments.map((doc) => {
-                      const statusInfo = getDocumentStatus(doc.document_type);
-                      return (
-                        <div key={doc.id} className={`p-4 border border-slate-200 rounded-lg flex items-center justify-between ${statusInfo.bg}`}>
-                          <div className="flex items-center gap-4 flex-1">
-                            <FileText className={`h-5 w-5 ${statusInfo.color}`} />
-                            <div>
-                              <p className="font-medium text-slate-900 text-sm">{doc.document_type.replace(/_/g, ' ').toUpperCase()}</p>
-                              <p className="text-xs text-slate-600">{doc.file_name}</p>
+                  {sdLoading ? (
+                    <div className="p-8 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto text-blue-600" /><p className="text-slate-600 mt-2">Loading documents...</p></div>
+                  ) : sdDocuments.length === 0 ? (
+                    <div className="p-8 text-center text-slate-600"><AlertCircle className="h-8 w-8 mx-auto text-amber-600 mb-2" /><p>No documents found for this enrollment</p></div>
+                  ) : (
+                    <div className="p-6 space-y-3">
+                      {sdDocuments.map((doc) => {
+                        const statusInfo = getDocumentStatus(doc.document_type);
+                        return (
+                          <div key={doc.id} className={`p-4 border border-slate-200 rounded-lg flex items-center justify-between ${statusInfo.bg}`}>
+                            <div className="flex items-center gap-4 flex-1">
+                              <FileText className={`h-5 w-5 ${statusInfo.color}`} />
+                              <div>
+                                <p className="font-medium text-slate-900 text-sm">{doc.document_type.replace(/_/g, ' ').toUpperCase()}</p>
+                                <p className="text-xs text-slate-600">{doc.file_name}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <Badge className={`${statusInfo.color} border-current bg-transparent`}>{statusInfo.label}</Badge>
+                              {doc.file_path && (
+                                <Button size="sm" variant="ghost" onClick={() => window.open(doc.file_path, '_blank')} className="text-blue-600 hover:text-blue-700">
+                                  <Download className="h-4 w-4" />
+                                </Button>
+                              )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-3">
-                            <Badge className={`${statusInfo.color} border-current bg-transparent`}>
-                              {statusInfo.label}
-                            </Badge>
-                            {doc.file_path && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => window.open(doc.file_path, '_blank')}
-                                className="text-blue-600 hover:text-blue-700"
-                              >
-                                <Download className="h-4 w-4" />
-                              </Button>
-                            )}
-                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Card>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ════════ Requirements Tabs (All / Submitted) ════════ */}
+        {!isDocumentsTab && (
+          <>
+            {adminReqLoading ? (
+              <div className="flex items-center justify-center py-20">
+                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                <span className="ml-3 text-slate-600">Loading requirements data...</span>
+              </div>
+            ) : (
+              <Card className="p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-lg font-semibold">Student Requirements</h3>
+                    <p className="text-sm text-slate-500">
+                      {adminReqTab === 'submitted'
+                        ? 'Students who have submitted at least one document. Click a student to view details.'
+                        : 'All student requirements grouped by student. Click a student to view details.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => {
+                      if (expandedAdminReqStudents.size === reqDisplayGroups.length) { setExpandedAdminReqStudents(new Set()); }
+                      else { setExpandedAdminReqStudents(new Set(reqDisplayGroups.map(g => g.studentName))); }
+                    }}>
+                      {expandedAdminReqStudents.size === reqDisplayGroups.length ? 'Collapse All' : 'Expand All'}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={refreshAdminReqData}>
+                      <RefreshCw className="h-4 w-4 mr-1" /> Refresh
+                    </Button>
+                  </div>
+                </div>
+                {reqDisplayGroups.length === 0 ? (
+                  <p className="text-sm text-slate-500 text-center py-8">No requirements to display.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {reqDisplayGroups.map((group) => {
+                      const isExpanded = expandedAdminReqStudents.has(group.studentName);
+                      const verifiedCount = group.requirements.filter((r: any) => r.status === 'Verified').length;
+                      const submittedCount = group.requirements.filter((r: any) => r.status === 'Submitted' || r.file_name).length;
+                      const totalCount = group.requirements.length;
+                      return (
+                        <div key={group.studentName} className="rounded-xl border border-slate-200 overflow-hidden">
+                          <button onClick={() => toggleStudent(group.studentName)}
+                            className="w-full flex items-center justify-between p-4 bg-white hover:bg-slate-50 transition-colors text-left">
+                            <div className="flex items-center gap-3">
+                              {isExpanded ? <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" /> : <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />}
+                              <div>
+                                <p className="font-semibold text-sm text-slate-900">{group.studentName} <span className="text-slate-400 font-normal">({group.studentNumber})</span></p>
+                                <p className="text-xs text-slate-500">{group.course} · {group.studentType}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-slate-500">{verifiedCount}/{totalCount} verified · {submittedCount} submitted</span>
+                              {verifiedCount === totalCount
+                                ? <Badge className="bg-green-100 text-green-700 border border-green-200">All Verified</Badge>
+                                : submittedCount > 0
+                                  ? <Badge className="bg-blue-100 text-blue-700 border border-blue-200">{submittedCount} Submitted</Badge>
+                                  : <Badge className="bg-slate-100 text-slate-600 border border-slate-200">Pending</Badge>
+                              }
+                            </div>
+                          </button>
+                          {isExpanded && (
+                            <div className="border-t border-slate-200 divide-y divide-slate-100">
+                              {group.requirements.map((req: any, idx: number) => (
+                                <div key={req.id || idx} className="px-4 py-3 bg-slate-50">
+                                  <div className="flex items-center justify-between pl-7">
+                                    <div>
+                                      <div className="flex items-center gap-2">
+                                        <p className="text-sm font-medium text-slate-800">{req.requirement_name}</p>
+                                        {adminReqStatusBadge(req.status)}
+                                      </div>
+                                      {req.file_name && <p className="text-xs text-slate-400 mt-0.5">File: {req.file_name}</p>}
+                                      {req.remarks && <p className="text-xs text-slate-500 mt-0.5">Remarks: {req.remarks}</p>}
+                                    </div>
+                                    <div className="shrink-0 flex items-center gap-2">
+                                      {req.file_path && (
+                                        <Button size="sm" variant="ghost" className="h-7 text-xs text-blue-600 hover:text-blue-700"
+                                          onClick={() => { const url = req.file_path.startsWith('http') ? req.file_path : `${API_SERVER_URL}/${req.file_path.replace(/\\/g, '/')}`; window.open(url, '_blank'); }}>
+                                          <Eye className="h-3.5 w-3.5 mr-1" /> View
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -3006,8 +3167,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                 )}
               </Card>
             )}
-          </div>
-        </div>
+          </>
+        )}
       </div>
     );
   };
@@ -3326,10 +3487,10 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                     Forms
                   </button>
                   <button 
-                    onClick={() => setActiveSection('Student Documents')}
+                    onClick={() => setActiveSection('Student Document Requirements')}
                     className="w-full text-left px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg"
                   >
-                    Student Documents
+                    Student Document Requirements
                   </button>
                 </CollapsibleContent>
               </Collapsible>
@@ -3401,7 +3562,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                   {activeSection === 'Transactions' && 'Transactions'}
                   {activeSection === 'Installment Payments' && 'Installment Payments'}
                   {activeSection === 'Manage Forms' && 'Digital Forms Library'}
-                  {activeSection === 'Student Documents' && 'Student Document Submissions'}
+                  {activeSection === 'Student Document Requirements' && 'Student Document Requirements'}
                   {activeSection === 'Account Requests' && 'Account Requests'}
                 </h1>
                 <p className="text-sm text-slate-600">
@@ -3420,7 +3581,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                   {activeSection === 'Transactions' && 'Monitor all enrollment and payment transactions'}
                   {activeSection === 'Installment Payments' && 'Track installment payment submissions and verification'}
                   {activeSection === 'Manage Forms' && 'Upload and manage downloadable forms for students'}
-                  {activeSection === 'Student Documents' && 'Review student document submissions and track submission status'}
+                  {activeSection === 'Student Document Requirements' && 'View, review, and manage all student-submitted documents and requirements'}
                   {activeSection === 'Account Requests' && 'Review verified pre-registration applicants and create student accounts'}
                 </p>
               </div>
@@ -3449,7 +3610,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
             {activeSection === 'College Subjects' && renderSubjectsContent('College')}
             {activeSection === 'School Year' && renderSchoolYearContent()}
             {activeSection === 'Manage Forms' && renderManageFormsContent()}
-            {activeSection === 'Student Documents' && renderStudentDocumentsContent()}
+            {activeSection === 'Student Document Requirements' && renderStudentDocumentRequirementsContent()}
             {activeSection === 'Account Requests' && renderApplicationQueueContent()}
           </div>
         </div>

@@ -250,7 +250,7 @@ export const getSchedulesForSubject = async (req: AuthRequest, res: Response) =>
   try {
     const { id } = req.params;
     const schedules = await query(
-      'SELECT id, day_time, room, instructor, capacity, is_active FROM subject_schedules WHERE subject_id = ? AND is_active = 1 ORDER BY id',
+      'SELECT id, day_time, day, start_time, end_time, room, instructor, capacity, is_active FROM subject_schedules WHERE subject_id = ? AND is_active = 1 ORDER BY id',
       [id]
     );
 

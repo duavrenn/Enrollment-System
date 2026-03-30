@@ -178,7 +178,7 @@ class MaintenanceService {
     }
   }
 
-  async createSchedule(subjectId: number, scheduleData: { day_time: string; room?: string; instructor?: string; capacity?: number; }): Promise<any> {
+  async createSchedule(subjectId: number, scheduleData: { day_time?: string; day?: string; start_time?: string; end_time?: string; room?: string; instructor?: string; capacity?: number; }): Promise<any> {
     try {
       const response = await api.post(`/maintenance/subjects/${subjectId}/schedules`, scheduleData);
       return response.data;

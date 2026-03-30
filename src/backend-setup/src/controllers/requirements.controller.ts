@@ -224,6 +224,75 @@ export const getRequirementsForReview = async (req: Request, res: Response) => {
 
     const uploadedRequirements: any[] = await query(sql, params);
 
+    // 1b. Also get records from the `documents` table (legacy/seeded documents)
+    let docSql = `
+      SELECT d.id as doc_id, d.student_id, d.document_type, d.file_name, d.file_path, d.status, d.remarks, d.upload_date as created_at, d.verified_at as updated_at,
+             s.student_id as student_number, s.first_name, s.last_name, s.student_type, s.course
+      FROM documents d
+      JOIN students s ON d.student_id = s.id
+      WHERE 1=1
+    `;
+    const docParams: any[] = [];
+    if (status) {
+      docSql += ' AND d.status = ?';
+      docParams.push(status);
+    }
+    docSql += ' ORDER BY d.upload_date DESC';
+
+    const legacyDocuments: any[] = await query(docSql, docParams);
+
+    // Build a set of (student_id, document_type) already in student_requirements to avoid dupes
+    const srKeys = new Set(
+      uploadedRequirements.map((r: any) => `${r.student_id}::${(r.requirement_name || '').toLowerCase()}`)
+    );
+
+    // Map document_type to a proper display name
+    const docTypeDisplayNames: Record<string, string> = {
+      'birth_certificate': 'Birth Certificate',
+      'diploma': 'Diploma',
+      'form137': 'Form 137',
+      'form138': 'Form 138',
+      'picture_2x2': 'Picture 2x2',
+      'tor': 'Transcript of Records (TOR)',
+      'certificate_transfer': 'Certificate of Transfer',
+      'good_moral': 'Certificate of Good Moral',
+      'moral_certificate': 'Certificate of Good Moral',
+    };
+
+    // Convert legacy documents into the same shape as student_requirements
+    const convertedDocuments: any[] = [];
+    for (const doc of legacyDocuments) {
+      const displayName = docTypeDisplayNames[doc.document_type] || doc.document_type.replace(/_/g, ' ').toUpperCase();
+      const key = `${doc.student_id}::${displayName.toLowerCase()}`;
+      // Skip if already present from student_requirements
+      if (srKeys.has(key)) continue;
+
+      // Map status: documents table uses 'Verified'/'Pending'/'Rejected'
+      // student_requirements uses 'Submitted'/'Verified'/'Rejected' etc.
+      let mappedStatus = doc.status || 'Submitted';
+      if (mappedStatus === 'Pending') mappedStatus = 'Submitted'; // If file exists, it's submitted
+
+      convertedDocuments.push({
+        id: `doc-${doc.doc_id}`,
+        student_id: doc.student_id,
+        student_number: doc.student_number,
+        first_name: doc.first_name,
+        last_name: doc.last_name,
+        student_type: doc.student_type,
+        course: doc.course,
+        requirement_name: displayName,
+        requirement_type: 'Initial',
+        status: mappedStatus,
+        file_path: doc.file_path,
+        file_name: doc.file_name,
+        hard_copy_submitted: 0,
+        hard_copy_received_at: null,
+        remarks: doc.remarks,
+        created_at: doc.created_at,
+        updated_at: doc.updated_at,
+      });
+    }
+
     // 2. Also build initial requirements from students table so registrar can
     //    receive hard copies even if no digital upload exists yet.
     const students: any[] = await query(
@@ -259,10 +328,11 @@ export const getRequirementsForReview = async (req: Request, res: Response) => {
       ],
     };
 
-    // Build a set of (student_id, requirement_name) already in uploaded list
-    const uploadedKeys = new Set(
-      uploadedRequirements.map((r: any) => `${r.student_id}::${r.requirement_name}`)
-    );
+    // Build a set of (student_id, requirement_name) already in uploaded list or documents list
+    const uploadedKeys = new Set([
+      ...uploadedRequirements.map((r: any) => `${r.student_id}::${r.requirement_name}`),
+      ...convertedDocuments.map((r: any) => `${r.student_id}::${r.requirement_name}`),
+    ]);
 
     // Generate derived rows for requirements not yet in student_requirements table
     const derivedRequirements: any[] = [];
@@ -300,7 +370,7 @@ export const getRequirementsForReview = async (req: Request, res: Response) => {
       }
     }
 
-    const requirements = [...uploadedRequirements, ...derivedRequirements];
+    const requirements = [...uploadedRequirements, ...convertedDocuments, ...derivedRequirements];
     res.json({ success: true, requirements });
   } catch (error: any) {
     console.error('Error getting requirements for review:', error);
