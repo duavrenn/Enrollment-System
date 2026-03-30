@@ -215,7 +215,7 @@ export default function LoginPage({ onLogin, onPreRegister }: LoginPageProps) {
                   {/* Register Link — redirects to Pre-Registration */}
                   {onPreRegister && (
                     <div className="text-center">
-                      <a href="#" onClick={(e) => { e.preventDefault(); onPreRegister(); }} className="text-sm text-blue-600 hover:text-blue-700">Sign up as a new student</a>
+                      <a href="#" onClick={(e) => { e.preventDefault(); onPreRegister(); }} className="text-sm text-blue-600 hover:text-blue-700">Sign up</a>
                     </div>
                   )}
 

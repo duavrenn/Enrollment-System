@@ -331,7 +331,7 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
   useEffect(() => {
     let mounted = true;
     const loadCurriculum = async () => {
-      if (activeSection !== 'Curriculum Checklist' && activeSection !== 'Enroll') return;
+      if (activeSection !== 'Curriculum' && activeSection !== 'Enroll') return;
       if (curriculumData && activeSection === 'Enroll') return; // Already loaded, no need to refetch for enrollment
       try {
         setLoadingCurriculum(true);
@@ -4482,28 +4482,16 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
               My Schedule
             </button>
 
-              <button
-                onClick={() => setActiveSection('Grades')}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm ${
-                  activeSection === 'Grades'
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg'
-                    : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <GraduationCap className="h-4 w-4" />
-                Grades
-              </button>
-
             <button
-              onClick={() => setActiveSection('Curriculum Checklist')}
+              onClick={() => setActiveSection('Curriculum')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-sm ${
-                activeSection === 'Curriculum Checklist' 
+                activeSection === 'Curriculum' 
                   ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg' 
                   : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
               <ClipboardCheck className="h-4 w-4" />
-              Curriculum Checklist
+              Curriculum
             </button>
 
             <button
@@ -4555,8 +4543,7 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
                   {activeSection === 'Subjects' && 'Subjects'}
                   {activeSection === 'My Schedule' && 'My Schedule'}
                   {activeSection === 'Tuition and Fees' && 'Tuition and Fees'}
-                  {activeSection === 'Grades' && 'Grades'}
-                  {activeSection === 'Curriculum Checklist' && 'Curriculum Checklist'}
+                  {activeSection === 'Curriculum' && 'Curriculum'}
                   {activeSection === 'Requirements' && 'Requirements'}
                   {activeSection === 'My Profile' && 'My Profile'}
                 </h1>
@@ -4566,8 +4553,7 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
                   {activeSection === 'Subjects' && 'View and manage your enrolled subjects'}
                   {activeSection === 'My Schedule' && 'Check your class schedule and room assignments'}
                   {activeSection === 'Tuition and Fees' && 'Track your tuition payments and balance'}
-                  {activeSection === 'Grades' && 'Review your academic grades and performance'}
-                  {activeSection === 'Curriculum Checklist' && 'View your program curriculum and track your academic progress'}
+                  {activeSection === 'Curriculum' && 'View your program curriculum and track your academic progress'}
                   {activeSection === 'Requirements' && 'Submit and track your enrollment requirements and crediting requests'}
                   {activeSection === 'My Profile' && 'Update your personal information and account settings'}
                 </p>
@@ -4625,8 +4611,7 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
             {activeSection === 'My Schedule' && renderScheduleContent()}
             {activeSection === 'My Profile' && renderProfileContent()}
             {activeSection === 'Tuition and Fees' && renderTuitionFeesContent()}
-            {activeSection === 'Grades' && renderGradesContent && renderGradesContent()}
-            {activeSection === 'Curriculum Checklist' && renderCurriculumChecklist()}
+            {activeSection === 'Curriculum' && renderCurriculumChecklist()}
             {activeSection === 'Requirements' && renderRequirementsContent()}
             {/* Notifications Modal */}
             <Dialog open={showNotification} onOpenChange={setShowNotification}>

@@ -1206,7 +1206,7 @@ async function setupDatabase() {
     `).run();
     console.log('✅ Programs created (BSIT + BSCS)');
 
-    // Seed school year 2025-2026 (inactive — Juan's previous Year 1 data)
+    // Seed school year 2025-2026 (inactive — ended, it's now March 2026)
     db.prepare(`
       INSERT OR IGNORE INTO school_years (school_year, start_date, end_date, enrollment_start, enrollment_end, is_active)
       VALUES ('2025-2026', '2025-08-01', '2026-05-31', '2025-07-01', '2025-08-15', 0)
@@ -1222,18 +1222,18 @@ async function setupDatabase() {
       console.log('✅ Semesters for 2025-2026 created');
     }
 
-    // Seed school year 2026-2027 (active)
+    // Seed school year 2026-2027 (inactive — starts August 2026)
     db.prepare(`
       INSERT OR IGNORE INTO school_years (school_year, start_date, end_date, enrollment_start, enrollment_end, is_active)
-      VALUES ('2026-2027', '2026-08-01', '2027-05-31', '2026-07-01', '2026-08-15', 1)
+      VALUES ('2026-2027', '2026-08-01', '2027-05-31', '2026-07-01', '2026-08-15', 0)
     `).run();
-    console.log('✅ School year 2026-2027 created (active)');
+    console.log('✅ School year 2026-2027 created (inactive)');
 
     // Seed semesters for 2026-2027
     const syNew = db.prepare("SELECT id FROM school_years WHERE school_year = '2026-2027'").get() as any;
     if (syNew) {
       const insertSemNew = db.prepare(`INSERT OR IGNORE INTO semesters (school_year_id, semester_number, semester_name, start_date, end_date, is_active) VALUES (?, ?, ?, ?, ?, ?)`);
-      insertSemNew.run(syNew.id, 1, '1st Trimester', '2026-08-01', '2026-11-30', 1);
+      insertSemNew.run(syNew.id, 1, '1st Trimester', '2026-08-01', '2026-11-30', 0);
       insertSemNew.run(syNew.id, 2, '2nd Trimester', '2026-12-01', '2027-03-31', 0);
       insertSemNew.run(syNew.id, 3, '3rd Trimester', '2027-04-01', '2027-05-31', 0);
       console.log('✅ Semesters for 2026-2027 created');
