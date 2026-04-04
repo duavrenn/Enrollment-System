@@ -2667,52 +2667,48 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                       <div className="mt-4 p-4 bg-slate-50 rounded border border-slate-200">
                         <div className="mb-4">
                           <p className="text-sm font-medium mb-3">Semesters</p>
-                          {(() => {
-                            const semestersData = JSON.parse(localStorage.getItem('activeSemesterConfig') || '{}');
-                            const activeSem = semestersData[sy.id] || '1st';
-                            return (
-                              <div className="space-y-2">
-                                <p className="text-xs text-slate-600 mb-3">
-                                  <Badge className="bg-green-100 text-green-700 border-0">Active Semester: {activeSem} Sem</Badge>
-                                </p>
-                                <div className="space-y-1">
-                                  {['1st', '2nd', '3rd'].map((sem) => (
-                                    <div key={sem} className="flex items-center gap-3 p-2 bg-white rounded border border-slate-200">
-                                      <input
-                                        type="radio"
-                                        name={`semester-${sy.id}`}
-                                        value={sem}
-                                        checked={activeSem === sem}
-                                        onChange={async (e) => {
-                                          const semVal = e.target.value;
-                                          const semNum = semVal === '1st' ? 1 : semVal === '2nd' ? 2 : 3;
-                                          try {
-                                            // Update the database so all dashboards see the change
-                                            await maintenanceService.activateSemester(sy.id, semNum);
-                                            // Also update localStorage for UI consistency
-                                            const data = JSON.parse(localStorage.getItem('activeSemesterConfig') || '{}');
-                                            data[sy.id] = semVal;
-                                            localStorage.setItem('activeSemesterConfig', JSON.stringify(data));
-                                            setActiveSemesterConfig(semVal);
-                                            fetchDashboardData();
-                                          } catch (err) {
-                                            console.error('Failed to activate semester:', err);
-                                          }
-                                        }}
-                                        className="cursor-pointer"
-                                      />
-                                      <label className="flex-1 cursor-pointer text-sm">
-                                        {sem} Semester
-                                      </label>
-                                      {activeSem === sem && (
-                                        <Badge className="bg-green-100 text-green-700 border-0 text-xs">Active</Badge>
-                                      )}
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            );
-                          })()}
+                          <div className="space-y-2">
+                            <p className="text-xs text-slate-600 mb-3">
+                              <Badge className={sy.active_semester ? "bg-green-100 text-green-700 border-0" : "bg-yellow-100 text-yellow-700 border-0"}>
+                                {sy.active_semester ? `Active Semester: ${sy.active_semester} Sem` : 'No active semester — select one below'}
+                              </Badge>
+                            </p>
+                            <div className="space-y-1">
+                              {['1st', '2nd', '3rd'].map((sem) => {
+                                const isActive = sy.active_semester === sem;
+                                return (
+                                  <button
+                                    key={sem}
+                                    type="button"
+                                    onClick={async () => {
+                                      const semNum = sem === '1st' ? 1 : sem === '2nd' ? 2 : 3;
+                                      try {
+                                        await maintenanceService.activateSemester(sy.id, semNum);
+                                        const schoolYearsData = await maintenanceService.getAllSchoolYears();
+                                        if (schoolYearsData.success) {
+                                          setSchoolYears(schoolYearsData.data || []);
+                                        }
+                                      } catch (err) {
+                                        console.error('Failed to activate semester:', err);
+                                      }
+                                    }}
+                                    className={`flex items-center gap-3 p-2 w-full text-left rounded border ${isActive ? 'border-blue-400 bg-blue-50' : 'border-slate-200 bg-white hover:bg-slate-50'}`}
+                                  >
+                                    <span
+                                      className={`inline-block w-4 h-4 rounded-full border-2 flex-shrink-0 ${isActive ? 'border-blue-600 bg-blue-600 ring-2 ring-blue-200' : 'border-slate-400 bg-white'}`}
+                                      style={isActive ? { boxShadow: 'inset 0 0 0 2.5px white' } : {}}
+                                    />
+                                    <span className="flex-1 text-sm">
+                                      {sem} Semester
+                                    </span>
+                                    {isActive && (
+                                      <Badge className="bg-green-100 text-green-700 border-0 text-xs">Active</Badge>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -4760,10 +4756,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                   try {
                     setLoadingSection('configure-semesters');
                     
-                    // Store semesters in localStorage keyed by school year ID
-                    const semestersData = JSON.parse(localStorage.getItem('schoolYearSemesters') || '{}');
-                    semestersData[selectedSchoolYearForSemester.id] = activeSemestersInSY;
-                    localStorage.setItem('schoolYearSemesters', JSON.stringify(semestersData));
+                    // Activate the first selected semester in the database
+                    if (activeSemestersInSY.length > 0) {
+                      const firstSem = activeSemestersInSY[0];
+                      const semNum = firstSem === '1st' ? 1 : firstSem === '2nd' ? 2 : 3;
+                      await maintenanceService.activateSemester(selectedSchoolYearForSemester.id, semNum);
+                    }
                     
                     alert(`Semesters configured for ${selectedSchoolYearForSemester.school_year}: ${activeSemestersInSY.join(', ') || 'None'}`);
                     

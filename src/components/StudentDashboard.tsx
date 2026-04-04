@@ -846,6 +846,31 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
   const handleSubmitForAssessment = async () => {
     if (!window.confirm('Are you sure you want to submit your enrollment for assessment?')) return;
     try {
+      // Ensure school year and semester are loaded before submitting
+      let currentSchoolYear = schoolYear;
+      let currentSemester = semester;
+      if (!currentSchoolYear || !currentSemester) {
+        try {
+          const periodResp = await maintenanceService.getActivePeriod();
+          const periodData = periodResp?.data || periodResp;
+          if (periodData?.school_year) {
+            currentSchoolYear = periodData.school_year;
+            setSchoolYear(periodData.school_year);
+          }
+          if (periodData?.semester) {
+            currentSemester = periodData.semester;
+            setSemester(periodData.semester);
+          }
+        } catch (err) {
+          console.error('Failed to fetch active period on submit:', err);
+        }
+      }
+
+      if (!currentSchoolYear || !currentSemester) {
+        alert('No active enrollment period is configured. Please contact the registrar.');
+        return;
+      }
+
       if (scholarshipType !== 'None' && !scholarshipLetter) {
         alert('Please upload your scholarship letter before proceeding.');
         return;
@@ -854,16 +879,16 @@ export default function StudentDashboard({ onLogout }: StudentDashboardProps) {
       setSubmitting(true);
       
       // Normalize semester to match backend CHECK constraint ('1st', '2nd', '3rd')
-      const normalizedSemester = semester?.toString().includes('1st')
+      const normalizedSemester = currentSemester?.toString().includes('1st')
         ? '1st'
-        : semester?.toString().includes('2nd')
+        : currentSemester?.toString().includes('2nd')
         ? '2nd'
-        : semester?.toString().includes('3rd') || semester?.toString().toLowerCase().includes('summer')
+        : currentSemester?.toString().includes('3rd') || currentSemester?.toString().toLowerCase().includes('summer')
         ? '3rd'
-        : semester;
+        : currentSemester;
 
       // Create enrollment
-      const enrollment = await enrollmentService.createEnrollment(schoolYear, normalizedSemester, scholarshipType);
+      const enrollment = await enrollmentService.createEnrollment(currentSchoolYear, normalizedSemester, scholarshipType);
       const enrollmentId = enrollment?.data?.id || enrollment?.enrollment?.id || enrollment?.id;
 
       if (!enrollmentId) {

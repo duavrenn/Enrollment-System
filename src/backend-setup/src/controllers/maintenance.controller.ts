@@ -49,10 +49,21 @@ export const activateSemester = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ success: false, message: 'school_year_id and semester_number are required' });
     }
 
+    // Also activate the parent school year (deactivate all others first)
+    await run('UPDATE school_years SET is_active = 0 WHERE id != ?', [school_year_id]);
+    await run('UPDATE school_years SET is_active = 1, updated_at = datetime(\'now\') WHERE id = ?', [school_year_id]);
+
     // Deactivate ALL semesters for this school year
     await run(
       'UPDATE semesters SET is_active = 0, updated_at = datetime(\'now\') WHERE school_year_id = ?',
       [school_year_id]
+    );
+
+    // Ensure the semester row exists (upsert) — in case it was never seeded
+    const semesterNames: Record<number, string> = { 1: '1st Semester', 2: '2nd Semester', 3: '3rd Semester' };
+    await run(
+      `INSERT OR IGNORE INTO semesters (school_year_id, semester_number, semester_name, is_active) VALUES (?, ?, ?, 0)`,
+      [school_year_id, semester_number, semesterNames[semester_number] || `Semester ${semester_number}`]
     );
 
     // Activate the chosen semester
@@ -220,6 +231,21 @@ export const getAllSchoolYears = async (req: AuthRequest, res: Response) => {
       'SELECT * FROM school_years ORDER BY school_year DESC'
     );
 
+    // Attach active semester info for each school year
+    for (const sy of schoolYears as any[]) {
+      const activeSem = await query(
+        'SELECT * FROM semesters WHERE school_year_id = ? AND is_active = 1 LIMIT 1',
+        [sy.id]
+      );
+      const sem = (activeSem as any[])[0] || null;
+      if (sem) {
+        const labels: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd' };
+        sy.active_semester = labels[sem.semester_number] || null;
+      } else {
+        sy.active_semester = null;
+      }
+    }
+
     res.json({
       success: true,
       data: schoolYears
@@ -256,10 +282,34 @@ export const createSchoolYear = async (req: AuthRequest, res: Response) => {
       [school_year, start_date, end_date, enrollment_start, enrollment_end, is_active ? 1 : 0]
     );
 
+    const newSchoolYearId = result.lastInsertRowid;
+
+    // Auto-create 3 semester rows for the new school year
+    await run(
+      `INSERT OR IGNORE INTO semesters (school_year_id, semester_number, semester_name, is_active) VALUES (?, 1, '1st Semester', 0)`,
+      [newSchoolYearId]
+    );
+    await run(
+      `INSERT OR IGNORE INTO semesters (school_year_id, semester_number, semester_name, is_active) VALUES (?, 2, '2nd Semester', 0)`,
+      [newSchoolYearId]
+    );
+    await run(
+      `INSERT OR IGNORE INTO semesters (school_year_id, semester_number, semester_name, is_active) VALUES (?, 3, '3rd Semester', 0)`,
+      [newSchoolYearId]
+    );
+
+    // If this school year is active, also activate its 1st semester by default
+    if (is_active) {
+      await run(
+        'UPDATE semesters SET is_active = 1 WHERE school_year_id = ? AND semester_number = 1',
+        [newSchoolYearId]
+      );
+    }
+
     res.status(201).json({
       success: true,
       message: 'School year created successfully',
-      data: { id: result.lastInsertRowid }
+      data: { id: newSchoolYearId }
     });
   } catch (error: any) {
     console.error('Create school year error:', error);
@@ -295,6 +345,19 @@ export const updateSchoolYear = async (req: AuthRequest, res: Response) => {
       WHERE id = ?`,
       [school_year, start_date, end_date, enrollment_start, enrollment_end, is_active ? 1 : 0, id]
     );
+
+    // Ensure semester rows exist for this school year
+    await run(`INSERT OR IGNORE INTO semesters (school_year_id, semester_number, semester_name, is_active) VALUES (?, 1, '1st Semester', 0)`, [id]);
+    await run(`INSERT OR IGNORE INTO semesters (school_year_id, semester_number, semester_name, is_active) VALUES (?, 2, '2nd Semester', 0)`, [id]);
+    await run(`INSERT OR IGNORE INTO semesters (school_year_id, semester_number, semester_name, is_active) VALUES (?, 3, '3rd Semester', 0)`, [id]);
+
+    // If this school year is being activated and no semester is active, activate the 1st by default
+    if (is_active) {
+      const activeSems = await query('SELECT id FROM semesters WHERE school_year_id = ? AND is_active = 1', [id]);
+      if ((activeSems as any[]).length === 0) {
+        await run('UPDATE semesters SET is_active = 1 WHERE school_year_id = ? AND semester_number = 1', [id]);
+      }
+    }
 
     res.json({
       success: true,
